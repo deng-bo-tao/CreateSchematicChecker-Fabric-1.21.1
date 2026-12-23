@@ -1,0 +1,109 @@
+plugins {
+    id 'fabric-loom' version '1.11.8'
+    id 'maven-publish'
+}
+
+version = "${mod_version_base}-${supported_create_version}-fabric-${minecraft_version}"
+group = mod_group_id
+
+base {
+    archivesName = package_name
+}
+
+repositories {
+    maven {
+        name = 'PinkCatsMaven'
+        url = uri(pinkcats_maven_url)
+        content {
+            includeGroup 'com.pinkcats.torque'
+        }
+    }
+    mavenCentral()
+    maven { url = 'https://maven.fabricmc.net/' }
+    maven { url = 'https://maven.createmod.net/' }
+    maven { url = 'https://maven.tterrag.com/' }
+    maven { url = 'https://mvn.devos.one/snapshots/' }
+    maven { url = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/' }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    // Local layered (official + intermediary + named) 1.21.1 mapping jar keeps builds offline-capable.
+    mappings files('mappings/mojmap.jar')
+
+    modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+
+    // Local Create Fabric 6.0.10.10 port (1.21.1) and its bundled modules.
+    modImplementation files(
+            'libs/create-fabric-6.0.10.10+1.21.1.jar',
+            'libs/create-flywheel-6.0.10.10+1.21.1.jar',
+            'libs/create-porting_lib_ufo-6.0.10.10+1.21.1.jar',
+            'libs/create-registrate_fabric-6.0.10.10+1.21.1.jar'
+    )
+
+    // TorqueAPI 1.21.1 Fabric is embedded in the final jar; users only need Create + CSC.
+    modImplementation("com.pinkcats.torque:TorqueAPI-1.21.1-fabric:${torque_api_version}") {
+        transitive = false
+    }
+    include("com.pinkcats.torque:TorqueAPI-1.21.1-fabric:${torque_api_version}")
+
+    compileOnly 'org.jetbrains:annotations:22.0.0'
+    compileOnly 'com.google.code.gson:gson:2.10.1'
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+}
+
+def fullVersion = project.version.toString()
+def expandProps = [
+        mod_id             : mod_id,
+        mod_version        : fullVersion,
+        mod_name           : mod_name,
+        mod_description    : mod_description,
+        mod_authors        : mod_authors,
+        mod_license        : mod_license,
+        loader_version     : loader_version,
+        minecraft_version  : minecraft_version,
+        fabric_api_version : fabric_api_version,
+        mixin_refmap       : 'createschematicchecker.refmap.json',
+        csc_version        : mod_version_base
+]
+
+loom {
+    mixin {
+        defaultRefmapName.set('createschematicchecker.refmap.json')
+    }
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+processResources {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    inputs.properties(expandProps)
+    filesMatching('fabric.mod.json') {
+        expand(expandProps)
+    }
+    filesMatching('createschematicchecker.mixins.json') {
+        expand(expandProps)
+    }
+    filesMatching('createschematicchecker-build.properties') {
+        expand(expandProps)
+    }
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            artifactId = "createschematicchecker-fabric-${minecraft_version}"
+            from components.java
+        }
+    }
+}
